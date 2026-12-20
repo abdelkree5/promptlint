@@ -178,10 +178,10 @@ def dashboard(rows, scanned, budget=None):
     return "\n".join(out)
 
 
-def snapshot(root):
-    """Map path -> (mtime, findings) for every prompt-ish file under root."""
+def snapshot(roots):
+    """Map path -> (mtime, findings) for every prompt-ish file under the given paths."""
     state = {}
-    for path in collect([root]):
+    for path in collect(roots):
         try:
             state[str(path)] = (path.stat().st_mtime, lint_file(path))
         except (OSError, ValueError):
@@ -189,11 +189,11 @@ def snapshot(root):
     return state
 
 
-def watch(root, interval, budget=None):
+def watch(roots, interval, budget=None):
     print("\033[?25l", end="")
     try:
         while True:
-            state = snapshot(root)
+            state = snapshot(roots)
             rows = [(path, findings) for path, (_, findings) in state.items()]
             print("\033[H\033[2J" + dashboard(rows, len(state), budget), flush=True)
             time.sleep(interval)
@@ -235,7 +235,7 @@ def main(argv=None):
     if not args.paths:
         parser.error("at least one path is required")
     if args.watch:
-        return watch(args.paths[0], args.interval)
+        return watch(args.paths, args.interval)
     try:
         paths = collect(args.paths)
     except (FileNotFoundError, OSError) as error:

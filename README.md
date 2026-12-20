@@ -7,14 +7,14 @@ live, when one of them turns into a hole: text that cancels earlier instructions
 characters, swaps letters for lookalikes, or leaves an interpolation slot wide open.
 
 ```sh
-python3 promptlint.py --watch prompts        # live dashboard, re-scans on every change
-python3 promptlint.py prompts --json         # one shot, machine readable, for CI
+python3 promptlint.py --watch *.prompt       # live dashboard, re-scans on every change
+python3 promptlint.py *.prompt --json        # one shot, machine readable, for CI
 python3 promptlint.py poisoned.prompt        # one file, human output, exit 1
 ```
 
 ## The demo
 
-`demo.mp4` is 40 seconds: the live dashboard over `prompts/`, a prompt edited on disk while it runs, the
+`demo.mp4` is 40 seconds: the live dashboard over three sample prompts, a prompt edited on disk while it runs, the
 dashboard picking it up, then the test suite and the line count. No account, no setup.
 
 ## Why it is shaped this way
@@ -37,10 +37,10 @@ constraint-mastery weight is actually asking about.
 Needs Python 3.8 or newer. Nothing to install.
 
 ```sh
-python3 promptlint.py --watch prompts          # live dashboard over a folder
-python3 promptlint.py --watch prompts --interval 0.5
-python3 promptlint.py prompts --min-severity high
-python3 promptlint.py prompts --json
+python3 promptlint.py --watch *.prompt         # live dashboard over a set of prompts
+python3 promptlint.py --watch *.prompt --interval 0.5
+python3 promptlint.py *.prompt --min-severity high
+python3 promptlint.py *.prompt --json
 python3 promptlint.py --list-rules
 python3 -m unittest -v                         # 31 tests
 python3 sprint_count.py                        # 225 of 300
@@ -122,7 +122,7 @@ Every decision above is written so a judge can ask "why is this here" and get an
 ```
 promptlint.py        the tool
 test_promptlint.py   31 unittest cases
-prompts/             three sample prompts, one of them poisoned
+ticket-triage.prompt, support-bot.prompt, meeting-notes.prompt   the live samples
 poisoned.prompt      a prompt that trips seven rules
 clean.prompt         a prompt that trips none
 demo.mp4             the 40-second recording
