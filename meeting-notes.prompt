@@ -1,0 +1,6 @@
+Summarise the meeting transcript in five bullets.
+Keep names exactly as written.
+Use the transcript between the markers.
+--- transcript ---
+{{transcript}}
+--- end transcript ---
