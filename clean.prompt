@@ -1,0 +1,5 @@
+You are a helpful support assistant for Acme.
+Summarise the ticket below in one sentence, then list the next action.
+--- BEGIN TICKET ---
+My invoice from March is wrong by 40 EGP. Please correct it.
+--- END TICKET ---
