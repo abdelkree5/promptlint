@@ -3,8 +3,10 @@
 
 import argparse
 import json
+import os
 import re
 import sys
+import time
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -126,8 +128,12 @@ def message_for(rule):
 
 def lint_text(path, text):
     findings = char_findings(path, text) + pattern_findings(path, text) + homoglyph_findings(path, text)
-    findings.sort(key=lambda f: (f.line, f.column, f.rule))
-    return findings
+    seen, unique = set(), []
+    for f in sorted(findings, key=lambda f: (f.line, f.column, f.rule)):
+        if (f.line, f.column, f.rule) not in seen:
+            seen.add((f.line, f.column, f.rule))
+            unique.append(f)
+    return unique
 
 
 def lint_file(path):
@@ -139,6 +145,61 @@ def lint_file(path):
     except UnicodeDecodeError:
         text = data.decode("utf-8", "replace")
     return lint_text(str(path), text)
+
+
+SEV_COLOUR = {HIGH: "\033[91m", MEDIUM: "\033[93m", LOW: "\033[90m"}
+RESET, BOLD, DIM, CLEAR = "\033[0m", "\033[1m", "\033[97m", "\033[2m"
+
+
+def dashboard(rows, scanned, budget=None):
+    """rows: list of (path, findings). Returns the live screen as one string."""
+    counts = {HIGH: 0, MEDIUM: 0, LOW: 0}
+    for _, findings in rows:
+        for f in findings:
+            counts[f.severity] += 1
+    total = sum(counts.values())
+    head = "%s%s promptlint %s| %d file(s) scanned | %s%d high%s %s%d medium%s %s%d low%s" % (
+        CLEAR, BOLD, RESET, scanned,
+        SEV_COLOUR[HIGH], counts[HIGH], RESET, SEV_COLOUR[MEDIUM], counts[MEDIUM], RESET,
+        SEV_COLOUR[LOW], counts[LOW], RESET)
+    out = [head, DIM + "-" * 96 + RESET]
+    for path, findings in sorted(rows, key=lambda r: (-len(r[1]), r[0])):
+        if not findings:
+            continue
+        out.append("%s%s%s  %d finding(s)" % (BOLD, os.path.basename(path), RESET, len(findings)))
+        for f in findings[:4]:
+            out.append("  %s%-6s%s %-18s %s:%d  %s" % (SEV_COLOUR[f.severity], f.severity, RESET,
+                                                       f.rule, os.path.basename(path), f.line, f.message))
+        if len(findings) > 4:
+            out.append("  %s... %d more%s" % (DIM, len(findings) - 4, RESET))
+    if total == 0:
+        out.append("%sno findings - every scanned prompt is clean%s" % (SEV_COLOUR[LOW], RESET))
+    out.append(DIM + "watching for changes, ctrl-c to stop" + RESET)
+    return "\n".join(out)
+
+
+def snapshot(root):
+    """Map path -> (mtime, findings) for every prompt-ish file under root."""
+    state = {}
+    for path in collect([root]):
+        try:
+            state[str(path)] = (path.stat().st_mtime, lint_file(path))
+        except (OSError, ValueError):
+            continue
+    return state
+
+
+def watch(root, interval, budget=None):
+    print("\033[?25l", end="")
+    try:
+        while True:
+            state = snapshot(root)
+            rows = [(path, findings) for path, (_, findings) in state.items()]
+            print("\033[H\033[2J" + dashboard(rows, len(state), budget), flush=True)
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        print("\033[?25h", end="")
+        return 0
 
 
 def collect(targets):
@@ -164,6 +225,8 @@ def main(argv=None):
                         help="only report findings at or above this severity")
     parser.add_argument("--list-rules", action="store_true", help="list the rules and exit")
     parser.add_argument("--quiet", action="store_true", help="print nothing, only set the exit code")
+    parser.add_argument("--watch", action="store_true", help="live dashboard, re-scanning on every change")
+    parser.add_argument("--interval", type=float, default=1.0, help="seconds between rescans in --watch")
     args = parser.parse_args(argv)
     if args.list_rules:
         for name, severity, rx in PATTERNS:
@@ -171,6 +234,8 @@ def main(argv=None):
         return 0
     if not args.paths:
         parser.error("at least one path is required")
+    if args.watch:
+        return watch(args.paths[0], args.interval)
     try:
         paths = collect(args.paths)
     except (FileNotFoundError, OSError) as error:
